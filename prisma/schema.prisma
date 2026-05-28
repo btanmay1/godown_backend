@@ -1,0 +1,241 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Sku {
+  id                 String   @id @default(uuid())
+  name               String
+  brand              String
+  category           String
+  mrp                Decimal  @db.Decimal(10, 2)
+  wholesalePrice     Decimal  @db.Decimal(10, 2)
+  retailPrice        Decimal  @db.Decimal(10, 2)
+  purchasePrice      Decimal  @db.Decimal(10, 2)
+  cartonLength       Decimal  @db.Decimal(8, 3)
+  cartonWidth        Decimal  @db.Decimal(8, 3)
+  cartonHeight       Decimal  @db.Decimal(8, 3)
+  cartonWeight       Decimal  @db.Decimal(8, 3)
+  unitsPerCarton     Int
+  unitType           String   @default("packets")
+  minStockThreshold  Int      @default(10)
+  shelfLifeDays      Int
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  batches          InventoryBatch[]
+  ledgerEntries    InventoryLedger[]
+  dispatches       WholesaleDispatch[]
+  shopTransfers    ShopTransfer[]
+  shopInventory    ShopInventory?
+  reconciliations  ShopReconciliation[]
+  adjustments      StockAdjustment[]
+  expiryLosses     ExpiryLoss[]
+}
+
+model Godown {
+  id               String   @id @default(uuid())
+  name             String
+  length           Decimal  @db.Decimal(8, 2)
+  width            Decimal  @db.Decimal(8, 2)
+  height           Decimal  @db.Decimal(8, 2)
+  efficiencyFactor Decimal  @db.Decimal(4, 2) @default(0.70)
+  passageVolume    Decimal  @db.Decimal(10, 2) @default(0)
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  batches       InventoryBatch[]
+  ledgerEntries InventoryLedger[]
+  adjustments   StockAdjustment[]
+}
+
+model Supplier {
+  id        String   @id @default(uuid())
+  name      String
+  phone     String
+  address   String?
+  gstNumber String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  batches InventoryBatch[]
+}
+
+model Buyer {
+  id          String   @id @default(uuid())
+  name        String
+  phone       String
+  address     String?
+  gstNumber   String?
+  creditLimit Decimal  @db.Decimal(12, 2) @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  dispatches WholesaleDispatch[]
+  payments   Payment[]
+}
+
+model InventoryBatch {
+  id                 String   @id @default(uuid())
+  skuId              String
+  godownId           String
+  supplierId         String?
+  batchNumber        String
+  manufacturingDate  DateTime
+  expiryDate         DateTime
+  purchasePrice      Decimal  @db.Decimal(10, 2)
+  cartonsReceived    Int
+  cartonsRemaining   Int
+  invoiceNumber      String?
+  receivedDate       DateTime @default(now())
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  sku           Sku                 @relation(fields: [skuId], references: [id])
+  godown        Godown              @relation(fields: [godownId], references: [id])
+  supplier      Supplier?           @relation(fields: [supplierId], references: [id])
+  ledgerEntries InventoryLedger[]
+  dispatches    WholesaleDispatch[]
+  shopTransfers ShopTransfer[]
+  adjustments   StockAdjustment[]
+  expiryLosses  ExpiryLoss[]
+}
+
+model InventoryLedger {
+  id              String   @id @default(uuid())
+  skuId           String
+  godownId        String
+  batchId         String?
+  transactionType String
+  quantity        Int
+  unitType        String   @default("CARTONS")
+  referenceId     String?
+  notes           String?
+  createdAt       DateTime @default(now())
+
+  sku    Sku            @relation(fields: [skuId], references: [id])
+  godown Godown         @relation(fields: [godownId], references: [id])
+  batch  InventoryBatch? @relation(fields: [batchId], references: [id])
+}
+
+model WholesaleDispatch {
+  id                 String   @id @default(uuid())
+  buyerId            String
+  skuId              String
+  batchId            String
+  cartonsDispatched  Int
+  sellingPrice       Decimal  @db.Decimal(10, 2)
+  totalAmount        Decimal  @db.Decimal(12, 2)
+  amountPaid         Decimal  @db.Decimal(12, 2) @default(0)
+  dispatchDate       DateTime @default(now())
+  notes              String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  buyer    Buyer          @relation(fields: [buyerId], references: [id])
+  sku      Sku            @relation(fields: [skuId], references: [id])
+  batch    InventoryBatch @relation(fields: [batchId], references: [id])
+  payments Payment[]
+}
+
+model ShopTransfer {
+  id                 String   @id @default(uuid())
+  skuId              String
+  batchId            String
+  cartonsTransferred Int
+  unitsAdded         Int
+  transferDate       DateTime @default(now())
+  notes              String?
+  createdAt          DateTime @default(now())
+
+  sku   Sku            @relation(fields: [skuId], references: [id])
+  batch InventoryBatch @relation(fields: [batchId], references: [id])
+}
+
+model ShopInventory {
+  id           String   @id @default(uuid())
+  skuId        String   @unique
+  currentUnits Int      @default(0)
+  lastUpdated  DateTime @default(now())
+
+  sku Sku @relation(fields: [skuId], references: [id])
+}
+
+model ShopReconciliation {
+  id                  String   @id @default(uuid())
+  skuId               String
+  countedUnits        Int
+  expectedUnits       Int
+  estimatedSales      Int
+  reconciliationDate  DateTime @default(now())
+  notes               String?
+  createdAt           DateTime @default(now())
+
+  sku Sku @relation(fields: [skuId], references: [id])
+}
+
+model Payment {
+  id          String   @id @default(uuid())
+  buyerId     String
+  dispatchId  String?
+  amount      Decimal  @db.Decimal(12, 2)
+  paymentDate DateTime @default(now())
+  paymentMode String   @default("cash")
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  buyer    Buyer              @relation(fields: [buyerId], references: [id])
+  dispatch WholesaleDispatch? @relation(fields: [dispatchId], references: [id])
+}
+
+model StockAdjustment {
+  id             String   @id @default(uuid())
+  skuId          String
+  batchId        String?
+  godownId       String
+  adjustmentType String
+  quantity       Int
+  unitType       String   @default("CARTONS")
+  reason         String
+  adjustmentDate DateTime @default(now())
+  createdAt      DateTime @default(now())
+
+  sku    Sku             @relation(fields: [skuId], references: [id])
+  batch  InventoryBatch? @relation(fields: [batchId], references: [id])
+  godown Godown          @relation(fields: [godownId], references: [id])
+}
+
+model ExpiryLoss {
+  id            String   @id @default(uuid())
+  skuId         String
+  batchId       String
+  quantity      Int
+  unitType      String   @default("CARTONS")
+  purchasePrice Decimal  @db.Decimal(10, 2)
+  totalLoss     Decimal  @db.Decimal(12, 2)
+  lossDate      DateTime @default(now())
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  sku   Sku            @relation(fields: [skuId], references: [id])
+  batch InventoryBatch @relation(fields: [batchId], references: [id])
+}
