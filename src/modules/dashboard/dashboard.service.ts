@@ -293,13 +293,14 @@ export class DashboardService {
     const deadCandidates = allSkus.filter((sku) => !recentSoldSet.has(sku.id));
 
     const [lastSaleRows] = await prisma.$transaction([
-      prisma.wholesaleDispatch.groupBy({
-        by: ['skuId'],
+      prisma.wholesaleDispatch.findMany({
         where: { skuId: { in: deadCandidates.map((sku) => sku.id) } },
-        _max: { dispatchDate: true },
+        select: { skuId: true, dispatchDate: true },
+        orderBy: [{ skuId: 'asc' }, { dispatchDate: 'desc' }],
+        distinct: ['skuId'],
       }),
     ]);
-    const lastSaleBySku = new Map(lastSaleRows.map((row) => [row.skuId, row._max.dispatchDate]));
+    const lastSaleBySku = new Map(lastSaleRows.map((row) => [row.skuId, row.dispatchDate]));
 
     const deadStockProducts = deadCandidates
       .map((sku) => {

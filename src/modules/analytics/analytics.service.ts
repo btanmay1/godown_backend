@@ -313,12 +313,13 @@ export class AnalyticsService {
     const deadSkus = skus.filter((sku) => !activeSoldSkuIds.has(sku.id));
     if (deadSkus.length === 0) return [];
 
-    const lastSales = await prisma.wholesaleDispatch.groupBy({
-      by: ['skuId'],
+    const lastSales = await prisma.wholesaleDispatch.findMany({
       where: { skuId: { in: deadSkus.map((sku) => sku.id) } },
-      _max: { dispatchDate: true },
+      select: { skuId: true, dispatchDate: true },
+      orderBy: [{ skuId: 'asc' }, { dispatchDate: 'desc' }],
+      distinct: ['skuId'],
     });
-    const lastSaleBySku = new Map(lastSales.map((r) => [r.skuId, r._max.dispatchDate]));
+    const lastSaleBySku = new Map(lastSales.map((r) => [r.skuId, r.dispatchDate]));
 
     const result: DeadStockItem[] = deadSkus.map((sku) => {
       const stock = stockBySku.get(sku.id) ?? { cartons: 0, value: 0 };
@@ -618,10 +619,9 @@ export class AnalyticsService {
         where: { isActive: true, cartonsRemaining: { gt: 0 } },
         select: { skuId: true, cartonsRemaining: true },
       }),
-      prisma.wholesaleDispatch.groupBy({
-        by: ['skuId'],
+      prisma.wholesaleDispatch.findMany({
         where: { dispatchDate: { gte: lastMonthStart, lt: thisMonthStart } },
-        _sum: { cartonsDispatched: true },
+        select: { skuId: true, cartonsDispatched: true },
       }),
     ]);
 
@@ -630,9 +630,10 @@ export class AnalyticsService {
       stockBySku.set(row.skuId, (stockBySku.get(row.skuId) ?? 0) + row.cartonsRemaining);
     }
 
-    const salesBySku = new Map(
-      lastMonthDispatches.map((row) => [row.skuId, row._sum.cartonsDispatched ?? 0])
-    );
+    const salesBySku = new Map<string, number>();
+    for (const row of lastMonthDispatches) {
+      salesBySku.set(row.skuId, (salesBySku.get(row.skuId) ?? 0) + row.cartonsDispatched);
+    }
 
     const result: GodownSpaceEfficiencyItem[] = skus
       .map((sku) => {
