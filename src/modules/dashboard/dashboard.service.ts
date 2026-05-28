@@ -302,8 +302,7 @@ export class DashboardService {
     ]);
     const lastSaleBySku = new Map(lastSaleRows.map((row) => [row.skuId, row.dispatchDate]));
 
-    const deadStockProducts = deadCandidates
-      .map((sku) => {
+    const deadStockAll = deadCandidates.map((sku) => {
         const currentStock = stockBySku.get(sku.id) ?? 0;
         const value = activeBatches
           .filter((b) => b.skuId === sku.id)
@@ -320,10 +319,12 @@ export class DashboardService {
           value: Number(value.toFixed(2)),
         };
       })
-      .sort((a, b) => b.deadDays - a.deadDays)
+      .sort((a, b) => b.deadDays - a.deadDays);
+
+    const deadStockProducts = deadStockAll
       .slice(0, 5);
 
-    const deadStockValue = Number(deadStockProducts.reduce((sum, row) => sum + row.value, 0).toFixed(2));
+    const deadStockValue = Number(deadStockAll.reduce((sum, row) => sum + row.value, 0).toFixed(2));
     const monthlySales = Number(Array.from(monthlyBySku.values()).reduce((sum, row) => sum + row.revenue, 0).toFixed(2));
     const monthlyProfit = Number(Array.from(monthlyBySku.values()).reduce((sum, row) => sum + row.profit, 0).toFixed(2));
 
