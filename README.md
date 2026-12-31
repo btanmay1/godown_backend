@@ -6,15 +6,7 @@
 
 ## How stock moves
 
-```mermaid
-flowchart LR
-    S([Supplier]) -->|inward| B[(Batches<br/>with expiry dates)]
-    B --> F{"Earliest expiry<br/>goes first"}
-    F -->|dispatch| W([Wholesale buyer])
-    F -->|transfer| H([Own shop])
-    B -->|expired| L[Loss report]
-    W --> P[Payments and<br/>outstanding dues]
-```
+<p align="center"><img src="docs/diagrams/how-stock-moves.png" alt="How stock moves: Supplier, Batches with expiry dates, Earliest expiry goes first, Wholesale buyer, Own shop, Loss report, Payments and outstanding dues" width="784"></p>
 
 **Example:** a buyer wants 50 cartons. The API takes 30 from the batch expiring in June and 20 from the one expiring in August, and refuses the order if there is not enough.
 

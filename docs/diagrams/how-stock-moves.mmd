@@ -1,0 +1,7 @@
+flowchart LR
+    S([Supplier]) -->|inward| B[(Batches<br/>with expiry dates)]
+    B --> F{"Earliest expiry<br/>goes first"}
+    F -->|dispatch| W([Wholesale buyer])
+    F -->|transfer| H([Own shop])
+    B -->|expired| L[Loss report]
+    W --> P[Payments and<br/>outstanding dues]
